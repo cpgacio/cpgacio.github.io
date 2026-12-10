@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>E-REDES | Electricity Disruption Monitor</title>
+
+    <!-- MapLibre GL JS — free vector map, no API key -->
+    <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+    <!-- Inter font (closest open substitute for SAP 72) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+    <style>
+        /* ================================================================
+           DESIGN TOKENS — e-redes brand + SAP Fiori Horizon Morning theme
+           ================================================================ */
+        :root {
+            /* e-redes brand */
+            --er-yellow : #FFDC00;
+            --er-gold   : #B9A000;
+            --er-black  : #1A1A1A;
+
+            /* SAP Fiori Horizon Morning */
+            --sap-bg        : #F5F6F7;
+            --sap-card      : #FFFFFF;
+            --sap-border    : #E0E0E0;
+            --sap-text      : #32363A;
+            --sap-mute      : #6E6E6E;
+            --sap-brand     : #0070F2;
+
+            /* Incident type */
+            --c-planned     : #0070F2;
+            --c-unplanned   : #E8440A;
+
+            /* Status semantic palette */
+            --s-open        : #BB0000;  --s-open-bg     : #FFEBEB;
+            --s-resolution  : #E9730C;  --s-res-bg      : #FFF3E0;
+            --s-pending     : #8396A8;  --s-pend-bg     : #F4F4F4;
+            --s-completed   : #107E3E;  --s-comp-bg     : #E8F5EE;
+
+            /* Layout */
+            --radius    : 8px;
+            --radius-sm : 4px;
+            --shadow    : 0 2px 8px  rgba(0,0,0,.08);
+            --shadow-md : 0 4px 16px rgba(0,0,0,.13);
+        }
+
+        /* ================================================================
+           RESET
+           ================================================================ */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            background : var(--sap-bg);
+            color      : var(--sap-text);
+            font-size  : 14px;
+            line-height: 1.5;
+            min-height : 100vh;
+        }
+
+        /* ================================================================
+           SHELL BAR
+           ================================================================ */
+        .shell-bar {
+            position  : sticky;
+            top       : 0;
+            z-index   : 1200;
+            background: var(--er-black);
+            height    : 48px;
+            display   : flex;
+            align-items: center;
+            padding   : 0 24px;
+            gap       : 14px;
+            box-shadow: 0 2px 10px rgba(0,0,0,.45);
+        }
+
+        .shell-logo { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+
+        .logo-mark {
+            background   : var(--er-yellow);
+            color        : var(--er-black);
+            font-weight  : 800;
+            font-size    : 13px;
+            letter-spacing: .07em;
+            padding      : 3px 10px;
+            border-radius: 3px;
+            user-select  : none;
+        }
+
+        .logo-sub {
+            font-size  : 11px;
+            color      : rgba(255,255,255,.45);
+            white-space: nowrap;
+        }
+
+        .shell-sep  { width: 1px; height: 24px; background: rgba(255,255,255,.18); flex-shrink: 0; }
+
+        .shell-title {
+            font-size  : 15px;
+            font-weight: 500;
+            color      : rgba(255,255,255,.88);
+            white-space: nowrap;
+        }
+
+        .shell-spacer { flex: 1; }
+
+        .shell-live {
+            display    : flex;
+            align-items: center;
+            gap        : 8px;
+            font-size  : 12px;
+            color      : rgba(255,255,255,.5);
+            white-space: nowrap;
+        }
+
+        .live-dot {
+            width        : 8px;
+            height       : 8px;
+            border-radius: 50%;
+            background   : #4CAF50;
+            animation    : pulse-live 2s infinite;
+            flex-shrink  : 0;
+        }
+
+        @keyframes pulse-live {
+            0%, 100% { opacity: 1; }
+            50%       { opacity: .35; }
+        }
+
+        .shell-live strong { color: rgba(255,255,255,.8); }
+
+        /* ================================================================
+           MAIN CONTENT
+           ================================================================ */
+        .main-content {
+            max-width: 1480px;
+            margin   : 0 auto;
+            padding  : 24px 24px 48px;
+        }
+
+        /* ================================================================
+           PAGE HEADER
+           ================================================================ */
+        .page-header {
+            margin-bottom : 20px;
+            padding-bottom: 14px;
+            border-bottom : 3px solid var(--er-yellow);
+        }
+
+        .page-header h1 {
+            font-size  : 22px;
+            font-weight: 700;
+            color      : var(--sap-text);
+        }
+
+        .page-header p {
+            font-size : 13px;
+            color     : var(--sap-mute);
+            margin-top: 3px;
+        }
+
+        /* ================================================================
+           REGION FILTER CARD
+           ================================================================ */
+        .filter-card {
+            background   : var(--sap-card);
+            border       : 1px solid var(--sap-border);
+            border-radius: var(--radius);
+            padding      : 11px 16px;
+            margin-bottom: 12px;
+            box-shadow   : var(--shadow);
+            display      : flex;
+            align-items  : center;
+            gap          : 16px;
+        }
+
+        .filter-label {
+            font-size     : 10.5px;
+            font-weight   : 700;
+            color         : var(--sap-mute);
+            letter-spacing: .08em;
+            white-space   : nowrap;
+        }
+
+        .region-scroll {
+            flex                     : 1;
+            overflow-x               : auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width          : thin;
+            scrollbar-color          : #ddd transparent;
+        }
+
+        .region-scroll::-webkit-scrollbar       { height: 3px; }
+        .region-scroll::-webkit-scrollbar-thumb { background: #ddd; border-radius: 2px; }
+
+        .region-buttons { display: flex; gap: 6px; padding-bottom: 2px; }
+
+        .region-btn {
+            padding      : 5px 14px;
+            border       : 1.5px solid var(--sap-border);
+            background   : white;
+            border-radius: 20px;
+            font-size    : 12px;
+            font-weight  : 500;
+            color        : var(--sap-text);
+            cursor       : pointer;
+            white-space  : nowrap;
+            font-family  : inherit;
+            transition   : all .15s ease;
+            outline      : none;
+        }
+
+        .region-btn:hover:not(.active) {
+            border-color: var(--er-yellow);
+            background  : rgba(255,220,0,.09);
+            color       : var(--er-black);
+        }
+
+        .region-btn.active {
+            background   : var(--er-yellow);
+            border-color : var(--er-gold);
+            color        : var(--er-black);
+            font-weight  : 700;
+            box-shadow   : 0 1px 6px rgba(185,160,0,.35);
+        }
+
+        /* ================================================================
+           INFO BANNER
+           ================================================================ */
+        .info-banner {
+            background   : #EBF4FB;
+            border       : 1px solid #AED6F1;
+            border-left  : 4px solid var(--sap-brand);
+            border-radius: var(--radius-sm);
+            padding      : 9px 16px;
+            margin-bottom: 12px;
+            font-size    : 12.5px;
+            color        : #1A5276;
+            line-height  : 1.5;
+        }
+
+        /* ================================================================
+           KPI CARDS
+           ================================================================ */
+        .kpi-row {
+            display              : grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap                  : 12px;
+            margin-bottom        : 12px;
+        }
+
+        .kpi-card {
+            background   : var(--sap-card);
+            border       : 1px solid var(--sap-border);
+            border-left  : 4px solid var(--sap-border);
+            border-radius: var(--radius);
+            padding      : 16px 20px;
+            box-shadow   : var(--shadow);
+            transition   : box-shadow .2s, transform .15s;
+        }
+
+        .kpi-card:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
+
+        .kpi-total      { border-left-color: var(--er-gold); }
+        .kpi-planned    { border-left-color: var(--c-planned); }
+        .kpi-unplanned  { border-left-color: var(--c-unplanned); }
+        .kpi-open-count { border-left-color: var(--s-open); }
+
+        .kpi-value {
+            font-size  : 36px;
+            font-weight: 700;
+            color      : var(--sap-text);
+            line-height: 1;
+        }
+
+        .kpi-label {
+            font-size     : 10.5px;
+            font-weight   : 600;
+            color         : var(--sap-mute);
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            margin-top    : 6px;
+        }
+
+        /* ================================================================
+           GENERIC CARD
+           ================================================================ */
+        .card {
+            background   : var(--sap-card);
+            border       : 1px solid var(--sap-border);
+            border-radius: var(--radius);
+            box-shadow   : var(--shadow);
+            margin-bottom: 12px;
+            overflow     : hidden;
+        }
+
+        .card-header {
+            display        : flex;
+            align-items    : center;
+            justify-content: space-between;
+            padding        : 11px 20px;
+            border-bottom  : 1px solid var(--sap-border);
+            background     : #FAFAFA;
+            gap            : 12px;
+            flex-wrap      : wrap;
+        }
+
+        .card-header h2 {
+            font-size  : 14px;
+            font-weight: 600;
+            color      : var(--sap-text);
+        }
+
+        /* ================================================================
+           MAP LEGEND
+           ================================================================ */
+        .legend {
+            display    : flex;
+            align-items: center;
+            gap        : 10px;
+            flex-wrap  : wrap;
+            font-size  : 11px;
+            color      : var(--sap-mute);
+            font-weight: 500;
+        }
+
+        .legend-group {
+            display    : flex;
+            align-items: center;
+            gap        : 5px;
+        }
+
+        .legend-dot {
+            width        : 10px;
+            height       : 10px;
+            border-radius: 50%;
+            flex-shrink  : 0;
+        }
+
+        .status-pip {
+            width        : 8px;
+            height       : 8px;
+            border-radius: 50%;
+            flex-shrink  : 0;
+        }
+
+        .legend-sep { color: #ccc; font-size: 14px; margin: 0 2px; }
+
+        /* ================================================================
+           MAP
+           ================================================================ */
+        #map { height: 500px; width: 100%; }
+
+        /* MapLibre GL popup overrides */
+        .maplibregl-popup-content {
+            padding      : 0 !important;
+            border-radius: 8px !important;
+            box-shadow   : 0 6px 24px rgba(0,0,0,.18) !important;
+            overflow     : hidden;
+            border       : none !important;
+        }
+        .maplibregl-popup-tip          { display: none !important; }
+        .maplibregl-popup-close-button { display: none !important; }
+        .maplibregl-ctrl-attrib        { font-size: 10px !important; }
+        .custom-pin                    { cursor: pointer; }
+
+        /* ================================================================
+           MAP POPUP
+           ================================================================ */
+        .map-popup { font-family: 'Inter', sans-serif; min-width: 240px; }
+
+        .popup-head {
+            padding        : 8px 12px;
+            display        : flex;
+            align-items    : center;
+            justify-content: space-between;
+            gap            : 8px;
+        }
+
+        .popup-type-lbl {
+            font-size     : 10px;
+            font-weight   : 800;
+            letter-spacing: .08em;
+            color         : rgba(255,255,255,.95);
+        }
+
+        .popup-inc-id {
+            font-size  : 10px;
+            font-family: 'SFMono-Regular', Consolas, monospace;
+            color      : rgba(255,255,255,.72);
+        }
+
+        .popup-body { background: white; }
+
+        .popup-row {
+            display        : flex;
+            justify-content: space-between;
+            align-items    : center;
+            padding        : 5px 12px;
+            border-bottom  : 1px solid #F4F4F4;
+            gap            : 10px;
+        }
+
+        .popup-row:last-child { border-bottom: none; }
+
+        .popup-lbl {
+            font-size  : 11px;
+            color      : #8E8E8E;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .popup-val {
+            font-size  : 12px;
+            color      : var(--sap-text);
+            font-weight: 600;
+            text-align : right;
+        }
+
+        /* ================================================================
+           INCIDENTS TABLE
+           ================================================================ */
+        .count-pill {
+            display        : inline-flex;
+            align-items    : center;
+            justify-content: center;
+            background     : var(--er-yellow);
+            color          : var(--er-black);
+            font-size      : 11px;
+            font-weight    : 700;
+            border-radius  : 12px;
+            padding        : 1px 9px;
+            min-width      : 24px;
+        }
+
+        .table-hint {
+            font-size : 11px;
+            color     : var(--sap-mute);
+            font-style: italic;
+        }
+
+        .table-scroll {
+            overflow-x               : auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .incidents-table {
+            width          : 100%;
+            border-collapse: collapse;
+            font-size      : 12.5px;
+        }
+
+        .incidents-table th {
+            background    : #F7F7F7;
+            color         : var(--sap-mute);
+            font-weight   : 700;
+            font-size     : 10.5px;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            padding       : 9px 14px;
+            text-align    : left;
+            border-bottom : 2px solid var(--sap-border);
+            white-space   : nowrap;
+        }
+
+        .incidents-table td {
+            padding        : 9px 14px;
+            border-bottom  : 1px solid #EBEBEB;
+            vertical-align : middle;
+            color          : var(--sap-text);
+        }
+
+        .incidents-table tbody tr {
+            cursor    : pointer;
+            transition: background .1s;
+        }
+
+        .incidents-table tbody tr:hover           { background: #EFF6FF; }
+        .incidents-table tbody tr:last-child td   { border-bottom: none; }
+        .incidents-table tbody tr.row-flash       { background: #FFFACC !important; }
+
+        .incident-id {
+            font-family: 'SFMono-Regular', Consolas, monospace;
+            font-size  : 11px;
+            color      : var(--sap-mute);
+        }
+
+        .cell-cause {
+            max-width     : 170px;
+            white-space   : nowrap;
+            overflow      : hidden;
+            text-overflow : ellipsis;
+        }
+
+        .cell-r { text-align: right; }
+
+        /* ================================================================
+           BADGES
+           ================================================================ */
+        .badge {
+            display      : inline-flex;
+            align-items  : center;
+            gap          : 4px;
+            padding      : 2px 8px;
+            border-radius: var(--radius-sm);
+            font-size    : 11px;
+            font-weight  : 700;
+            white-space  : nowrap;
+        }
+
+        /* Type */
+        .b-planned   { background: rgba(0,112,242,.09); color:#0057AD; border: 1px solid rgba(0,112,242,.2); }
+        .b-unplanned { background: rgba(232,68,10,.09);  color:#B83600; border: 1px solid rgba(232,68,10,.2); }
+
+        /* Status */
+        .b-open        { background: var(--s-open-bg);  color: var(--s-open);       border: 1px solid rgba(187,0,0,.2); }
+        .b-resolution  { background: var(--s-res-bg);   color: var(--s-resolution); border: 1px solid rgba(233,115,12,.2); }
+        .b-pending     { background: var(--s-pend-bg);  color: var(--s-pending);    border: 1px solid rgba(131,150,168,.2); }
+        .b-completed   { background: var(--s-comp-bg);  color: var(--s-completed);  border: 1px solid rgba(16,126,62,.2); }
+
+        /* ================================================================
+           EMPTY STATE
+           ================================================================ */
+        .empty-state {
+            text-align: center;
+            padding   : 48px 24px;
+            color     : var(--sap-mute);
+        }
+
+        .empty-icon { font-size: 42px; margin-bottom: 10px; }
+
+        /* ================================================================
+           FOOTER
+           ================================================================ */
+        .app-footer {
+            background     : var(--er-black);
+            color          : rgba(255,255,255,.45);
+            padding        : 14px 24px;
+            font-size      : 11.5px;
+            display        : flex;
+            align-items    : center;
+            justify-content: center;
+            gap            : 12px;
+            flex-wrap      : wrap;
+            text-align     : center;
+        }
+
+        .app-footer strong { color: var(--er-yellow); }
+        .fsep { opacity: .3; }
+
+        /* ================================================================
+           RESPONSIVE
+           ================================================================ */
+        @media (max-width: 1100px) {
+            .kpi-row { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        @media (max-width: 768px) {
+            .main-content { padding: 16px 14px 32px; }
+            .kpi-row      { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+            .kpi-value    { font-size: 28px; }
+            .kpi-card     { padding: 12px 14px; }
+            #map          { height: 340px; }
+            .shell-title  { display: none; }
+            .logo-sub     { display: none; }
+            .card-header  { flex-direction: column; align-items: flex-start; }
+            .legend       { gap: 7px; }
+            .page-header h1 { font-size: 18px; }
+        }
+
+        @media (max-width: 480px) {
+            .kpi-value { font-size: 24px; }
+            #map       { height: 270px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ================================================================
+     SHELL BAR
+     ================================================================ -->
+<header class="shell-bar">
+    <div class="shell-logo">
+        <span class="logo-mark">E-REDES</span>
+        <span class="logo-sub">Distribuição de Eletricidade</span>
+    </div>
+    <div class="shell-sep"></div>
+    <span class="shell-title">Service Disruption Monitor</span>
+    <div class="shell-spacer"></div>
+    <div class="shell-live">
+        <span class="live-dot"></span>
+        Live &nbsp;·&nbsp; <strong id="clock">--:--:--</strong>
+    </div>
+</header>
+
+<!-- ================================================================
+     MAIN CONTENT
+     ================================================================ -->
+<main class="main-content">
+
+    <!-- Page header -->
+    <div class="page-header">
+        <h1>Electricity Service Disruptions</h1>
+        <p>Portugal · Operational monitoring dashboard · Incident data is randomly generated for simulation purposes</p>
+    </div>
+
+    <!-- Region filter -->
+    <div class="filter-card">
+        <span class="filter-label">REGION</span>
+        <div class="region-scroll">
+            <div class="region-buttons" id="region-buttons">
+                <button class="region-btn active" data-region="all">🗺️ All Portugal</button>
+                <button class="region-btn" data-region="norte">Norte</button>
+                <button class="region-btn" data-region="centro">Centro</button>
+                <button class="region-btn" data-region="oeste-vale-tejo">Oeste e Vale do Tejo</button>
+                <button class="region-btn" data-region="grande-lisboa">Grande Lisboa</button>
+                <button class="region-btn" data-region="peninsula-setubal">Península de Setúbal</button>
+                <button class="region-btn" data-region="alentejo">Alentejo</button>
+                <button class="region-btn" data-region="algarve">Algarve</button>
+                <button class="region-btn" data-region="acores">R.A. dos Açores</button>
+                <button class="region-btn" data-region="madeira">R.A. da Madeira</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Archipelago info banner (All Portugal only) -->
+    <div class="info-banner" id="arch-banner" style="display:none;">
+        ℹ️ &nbsp;Incidents in <strong>R.A. dos Açores</strong> and <strong>R.A. da Madeira</strong> are included
+        in the list below. Select their region button to navigate the map to those areas.
+    </div>
+
+    <!-- KPI cards -->
+    <div class="kpi-row">
+        <div class="kpi-card kpi-total">
+            <div class="kpi-value" id="kpi-total">—</div>
+            <div class="kpi-label">Total Incidents</div>
+        </div>
+        <div class="kpi-card kpi-planned">
+            <div class="kpi-value" id="kpi-planned">—</div>
+            <div class="kpi-label">Planned</div>
+        </div>
+        <div class="kpi-card kpi-unplanned">
+            <div class="kpi-value" id="kpi-unplanned">—</div>
+            <div class="kpi-label">Unplanned</div>
+        </div>
+        <div class="kpi-card kpi-open-count">
+            <div class="kpi-value" id="kpi-active">—</div>
+            <div class="kpi-label">Open / In Resolution</div>
+        </div>
+    </div>
+
+    <!-- Map card -->
+    <div class="card">
+        <div class="card-header">
+            <h2 id="map-title">Disruption Map — All Portugal</h2>
+            <div class="legend">
+                <div class="legend-group"><span class="legend-dot" style="background:#0070F2;"></span>Planned</div>
+                <div class="legend-group"><span class="legend-dot" style="background:#E8440A;"></span>Unplanned</div>
+                <span class="legend-sep">|</span>
+                <div class="legend-group"><span class="status-pip" style="background:#BB0000;"></span>Open</div>
+                <div class="legend-group"><span class="status-pip" style="background:#E9730C;"></span>In Resolution</div>
+                <div class="legend-group"><span class="status-pip" style="background:#8396A8;"></span>Pending</div>
+                <div class="legend-group"><span class="status-pip" style="background:#107E3E;"></span>Completed</div>
+                <span style="font-size:10px;color:#bbb;">(pin border = status)</span>
+            </div>
+        </div>
+        <div id="map"></div>
+    </div>
+
+    <!-- Incident list card -->
+    <div class="card">
+        <div class="card-header">
+            <h2>Incident List &nbsp;<span class="count-pill" id="inc-pill">0</span></h2>
+            <span class="table-hint">↑ Click a row to locate on map</span>
+        </div>
+        <div class="table-scroll">
+            <table class="incidents-table">
+                <thead>
+                    <tr>
+                        <th>Incident ID</th>
+                        <th>Type</th>
+                        <th>Postal Code</th>
+                        <th>Location</th>
+                        <th>Cause / Description</th>
+                        <th>Voltage Level</th>
+                        <th>Affected ↓</th>
+                        <th>Detection Date</th>
+                        <th>Last Updated</th>
+                        <th>Est. Restoration</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="inc-tbody"></tbody>
+            </table>
+        </div>
+    </div>
+
+</main>
+
+<!-- ================================================================
+     FOOTER
+     ================================================================ -->
+<footer class="app-footer">
+    <span>© 2026 <strong>E-REDES – Distribuição de Eletricidade, S.A.</strong></span>
+    <span class="fsep">|</span>
+    <span>Service Disruption Monitoring Platform</span>
+    <span class="fsep">|</span>
+    <span>Simulation data — not for operational use</span>
+</footer>
+
+<!-- MapLibre GL JS -->
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+
+<script>
+'use strict';
+
+/* ================================================================
+   CONFIGURATION
+   ================================================================ */
+const CFG = {
+    center         : [39.6, -8.0],
+    zoom           : 7,
+    minPerType     : 2,
+    maxPerType     : 5,
+    allPortugalN   : 2    // planned + unplanned per region in "All Portugal" view
+};
+
+/* ================================================================
+   NUTS REGIONS — real Portuguese postal codes + coordinates
+   ================================================================ */
+const REGIONS = {
+    all: { name: 'All Portugal', center: [39.6, -8.0], zoom: 7 },
+
+    norte: {
+        name: 'Norte', center: [41.5, -7.9], zoom: 8,
+        locs: [
+            { postal: '4000-423', city: 'Porto',              lat: 41.1579, lng: -8.6291 },
+            { postal: '4700-312', city: 'Braga',              lat: 41.5503, lng: -8.4287 },
+            { postal: '4900-346', city: 'Viana do Castelo',   lat: 41.6918, lng: -8.8307 },
+            { postal: '5000-523', city: 'Vila Real',          lat: 41.3006, lng: -7.7439 },
+            { postal: '4810-095', city: 'Guimarães',          lat: 41.4425, lng: -8.2967 },
+            { postal: '5300-249', city: 'Bragança',           lat: 41.8061, lng: -6.7589 },
+            { postal: '4600-033', city: 'Amarante',           lat: 41.2698, lng: -8.0808 },
+            { postal: '5400-056', city: 'Chaves',             lat: 41.7349, lng: -7.4720 },
+            { postal: '4480-193', city: 'Póvoa de Varzim',    lat: 41.3800, lng: -8.7620 },
+            { postal: '4560-001', city: 'Penafiel',           lat: 41.2098, lng: -8.2850 },
+        ]
+    },
+
+    centro: {
+        name: 'Centro', center: [40.0, -7.9], zoom: 8,
+        locs: [
+            { postal: '3000-266', city: 'Coimbra',           lat: 40.2033, lng: -8.4103 },
+            { postal: '3800-030', city: 'Aveiro',            lat: 40.6405, lng: -8.6538 },
+            { postal: '6000-158', city: 'Castelo Branco',    lat: 39.8220, lng: -7.4913 },
+            { postal: '3500-158', city: 'Viseu',             lat: 40.6613, lng: -7.9122 },
+            { postal: '2400-191', city: 'Leiria',            lat: 39.7472, lng: -8.8070 },
+            { postal: '6200-059', city: 'Covilhã',           lat: 40.2797, lng: -7.5035 },
+            { postal: '6300-669', city: 'Guarda',            lat: 40.5377, lng: -7.2672 },
+            { postal: '2300-396', city: 'Tomar',             lat: 39.6027, lng: -8.4140 },
+            { postal: '3080-162', city: 'Figueira da Foz',   lat: 40.1497, lng: -8.8580 },
+            { postal: '6230-001', city: 'Fundão',            lat: 40.1395, lng: -7.5000 },
+        ]
+    },
+
+    'oeste-vale-tejo': {
+        name: 'Oeste e Vale do Tejo', center: [39.3, -8.7], zoom: 9,
+        locs: [
+            { postal: '2000-116', city: 'Santarém',          lat: 39.2367, lng: -8.6855 },
+            { postal: '2500-109', city: 'Caldas da Rainha',  lat: 39.4019, lng: -9.1356 },
+            { postal: '2560-290', city: 'Torres Vedras',     lat: 39.0917, lng: -9.2614 },
+            { postal: '2350-209', city: 'Torres Novas',      lat: 39.4819, lng: -8.5406 },
+            { postal: '2200-397', city: 'Abrantes',          lat: 39.4654, lng: -8.1980 },
+            { postal: '2460-016', city: 'Alcobaça',          lat: 39.5490, lng: -8.9802 },
+            { postal: '2070-005', city: 'Cartaxo',           lat: 39.1627, lng: -8.7866 },
+            { postal: '2450-059', city: 'Nazaré',            lat: 39.6017, lng: -9.0712 },
+        ]
+    },
+
+    'grande-lisboa': {
+        name: 'Grande Lisboa', center: [38.72, -9.14], zoom: 10,
+        locs: [
+            { postal: '1000-199', city: 'Lisboa (Baixa)',       lat: 38.7169, lng: -9.1427 },
+            { postal: '1600-209', city: 'Lisboa (Lumiar)',      lat: 38.7589, lng: -9.1534 },
+            { postal: '1400-093', city: 'Lisboa (Belém)',       lat: 38.6976, lng: -9.2049 },
+            { postal: '2700-230', city: 'Amadora',             lat: 38.7367, lng: -9.2320 },
+            { postal: '2780-059', city: 'Oeiras',              lat: 38.6912, lng: -9.3042 },
+            { postal: '2600-156', city: 'Vila Franca de Xira', lat: 38.9550, lng: -8.9856 },
+            { postal: '2674-508', city: 'Loures',              lat: 38.8296, lng: -9.1690 },
+            { postal: '2710-531', city: 'Sintra',              lat: 38.8029, lng: -9.3817 },
+        ]
+    },
+
+    'peninsula-setubal': {
+        name: 'Península de Setúbal', center: [38.55, -8.95], zoom: 10,
+        locs: [
+            { postal: '2900-370', city: 'Setúbal',   lat: 38.5244, lng: -8.8882 },
+            { postal: '2800-158', city: 'Almada',    lat: 38.6792, lng: -9.1573 },
+            { postal: '2830-301', city: 'Barreiro',  lat: 38.6618, lng: -9.0725 },
+            { postal: '2870-052', city: 'Montijo',   lat: 38.7064, lng: -8.9733 },
+            { postal: '2840-154', city: 'Seixal',    lat: 38.6436, lng: -9.1017 },
+            { postal: '2860-001', city: 'Moita',     lat: 38.6481, lng: -8.9843 },
+            { postal: '2950-205', city: 'Palmela',   lat: 38.5739, lng: -8.9015 },
+        ]
+    },
+
+    alentejo: {
+        name: 'Alentejo', center: [38.1, -8.0], zoom: 7,
+        locs: [
+            { postal: '7000-553', city: 'Évora',                  lat: 38.5733, lng: -7.9100 },
+            { postal: '7800-407', city: 'Beja',                   lat: 38.0157, lng: -7.8632 },
+            { postal: '7300-191', city: 'Portalegre',             lat: 39.2960, lng: -7.4303 },
+            { postal: '7100-507', city: 'Estremoz',               lat: 38.8438, lng: -7.5915 },
+            { postal: '7630-174', city: 'Odemira',                lat: 37.5984, lng: -8.6446 },
+            { postal: '7540-109', city: 'Santiago do Cacém',      lat: 38.0188, lng: -8.6897 },
+            { postal: '7400-250', city: 'Ponte de Sor',           lat: 39.2497, lng: -8.0107 },
+            { postal: '7200-369', city: 'Reguengos de Monsaraz',  lat: 38.4228, lng: -7.5340 },
+        ]
+    },
+
+    algarve: {
+        name: 'Algarve', center: [37.1, -8.1], zoom: 9,
+        locs: [
+            { postal: '8000-139', city: 'Faro',       lat: 37.0193, lng: -7.9304 },
+            { postal: '8500-308', city: 'Portimão',   lat: 37.1360, lng: -8.5376 },
+            { postal: '8100-269', city: 'Loulé',      lat: 37.1449, lng: -8.0231 },
+            { postal: '8700-304', city: 'Olhão',      lat: 37.0280, lng: -7.8403 },
+            { postal: '8800-275', city: 'Tavira',     lat: 37.1286, lng: -7.6498 },
+            { postal: '8200-384', city: 'Albufeira',  lat: 37.0885, lng: -8.2439 },
+            { postal: '8600-315', city: 'Lagos',      lat: 37.1024, lng: -8.6741 },
+            { postal: '8300-301', city: 'Silves',     lat: 37.1899, lng: -8.4393 },
+        ]
+    },
+
+    acores: {
+        name: 'R.A. dos Açores', center: [38.3, -27.0], zoom: 7,
+        locs: [
+            { postal: '9500-050', city: 'Ponta Delgada (S. Miguel)',     lat: 37.7412, lng: -25.6756 },
+            { postal: '9700-240', city: 'Angra do Heroísmo (Terceira)', lat: 38.6600, lng: -27.2167 },
+            { postal: '9900-204', city: 'Horta (Faial)',                lat: 38.5330, lng: -28.6333 },
+            { postal: '9600-116', city: 'Ribeira Grande (S. Miguel)',   lat: 37.8360, lng: -25.5190 },
+            { postal: '9760-401', city: 'Praia da Vitória (Terceira)',  lat: 38.7331, lng: -27.0646 },
+            { postal: '9950-302', city: 'Madalena (Pico)',              lat: 38.5333, lng: -28.5100 },
+            { postal: '9580-531', city: 'Vila do Porto (Sta. Maria)',   lat: 36.9413, lng: -25.1535 },
+        ]
+    },
+
+    madeira: {
+        name: 'R.A. da Madeira', center: [32.75, -17.0], zoom: 10,
+        locs: [
+            { postal: '9000-089', city: 'Funchal',          lat: 32.6499, lng: -16.9179 },
+            { postal: '9300-116', city: 'Câmara de Lobos',  lat: 32.6494, lng: -17.0640 },
+            { postal: '9270-052', city: 'Santana',          lat: 32.7963, lng: -16.8807 },
+            { postal: '9200-004', city: 'Machico',          lat: 32.7147, lng: -16.7700 },
+            { postal: '9350-209', city: 'Ribeira Brava',    lat: 32.6718, lng: -17.0616 },
+            { postal: '9370-133', city: 'Calheta',          lat: 32.7177, lng: -17.1700 },
+        ]
+    },
+};
+
+/* ================================================================
+   INCIDENT METADATA
+   ================================================================ */
+const CAUSES = {
+    planned: [
+        'Scheduled Grid Maintenance',
+        'Underground Cable Replacement',
+        'Transformer Upgrade Works',
+        'Substation Modernisation',
+        'High-Voltage Line Inspection',
+        'Smart Meter Roll-out Programme',
+        'Network Capacity Expansion',
+        'MV Network Preventive Maintenance',
+        'Protection Relay Testing & Calibration',
+        'Energy Infrastructure Upgrade',
+    ],
+    unplanned: [
+        'Storm Damage – Tree Contact with Line',
+        'Underground Cable Fault',
+        'Transformer Failure',
+        'Equipment Malfunction',
+        'Vehicle Collision with Utility Pole',
+        'Animal Contact with Overhead Line',
+        'Overvoltage / Lightning Surge',
+        'Unknown Fault – Investigation Ongoing',
+        'Vandalism to Network Infrastructure',
+        'Flooding Impact on Substation',
+    ],
+};
+
+const VOLTAGES  = ['Low Voltage (LV)', 'Medium Voltage (MV)', 'High Voltage (HV)'];
+const V_W       = [0.55, 0.30, 0.15];
+
+const STATUSES  = ['Open', 'In Resolution', 'Pending', 'Completed'];
+const S_W       = [0.30, 0.25, 0.20, 0.25];
+
+const S_COLOR = {
+    'Open':          '#BB0000',
+    'In Resolution': '#E9730C',
+    'Pending':       '#8396A8',
+    'Completed':     '#107E3E',
+};
+
+const T_COLOR = { planned: '#0070F2', unplanned: '#E8440A' };
+
+/* ================================================================
+   STATE
+   ================================================================ */
+let currentRegion   = 'all';
+let currentIncs     = [];
+let gMap            = null;   // MapLibre GL map instance
+let mapMarkers      = [];     // [{ marker, popup, inc }]
+let seqNum          = 1;
+
+/* ================================================================
+   UTILITY FUNCTIONS
+   ================================================================ */
+const rInt   = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+const rItem  = arr    => arr[Math.floor(Math.random() * arr.length)];
+
+function rWeighted(items, weights) {
+    let r = Math.random(), acc = 0;
+    for (let i = 0; i < items.length; i++) { acc += weights[i]; if (r <= acc) return items[i]; }
+    return items[items.length - 1];
+}
+
+function rDate(daysBack = 7) { return new Date(Date.now() - Math.random() * daysBack * 86400000); }
+
+function addH(d, h) { return new Date(d.getTime() + h * 3600000); }
+
+function fmt(d) {
+    if (!d) return '—';
+    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+        + ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+
+function jitter(v, r = 0.022) { return v + (Math.random() - 0.5) * r * 2; }
+
+function nextId() {
+    const d = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    return `INC-${d}-${String(seqNum++).padStart(4, '0')}`;
+}
+
+/* ================================================================
+   INCIDENT GENERATION
+   ================================================================ */
+function makeIncident(type, loc, regionName) {
+    const detection = rDate(7);
+    const updated   = addH(detection, rInt(1, 24));
+    const status    = rWeighted(STATUSES, S_W);
+    const voltage   = rWeighted(VOLTAGES, V_W);
+
+    let estResto = null;
+    if (status === 'Open')          estResto = addH(updated,    rInt(2, 10));
+    if (status === 'In Resolution') estResto = addH(updated,    rInt(1,  4));
+    if (status === 'Completed')     estResto = addH(detection,  rInt(2, 12));
+
+    return {
+        id: nextId(), type,
+        postal: loc.postal, city: loc.city, regionName,
+        lat: jitter(loc.lat), lng: jitter(loc.lng),
+        cause: rItem(CAUSES[type]),
+        affected: rInt(50, 2500),
+        voltage, detection, updated, estResto, status,
+    };
+}
+
+function genRegion(key, n) {
+    const reg = REGIONS[key];
+    if (!reg?.locs) return [];
+    const pool  = [...reg.locs];
+    const pick  = () => {
+        if (!pool.length) pool.push(...reg.locs);
+        return pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+    };
+    const count = n ?? rInt(CFG.minPerType, CFG.maxPerType);
+    const out   = [];
+    for (let i = 0; i < count; i++) out.push(makeIncident('planned',   pick(), reg.name));
+    for (let i = 0; i < count; i++) out.push(makeIncident('unplanned', pick(), reg.name));
+    return out;
+}
+
+function genAll() {
+    return Object.keys(REGIONS)
+        .filter(k => k !== 'all')
+        .flatMap(k => genRegion(k, CFG.allPortugalN));
+}
+
+/* ================================================================
+   MAP HELPERS
+   ================================================================ */
+function initMap(onReady) {
+    // OpenFreeMap "Positron" style — free, no API key, clean light grey base map
+    // Data: OpenStreetMap contributors, served by OpenFreeMap.org
+    gMap = new maplibregl.Map({
+        container   : 'map',
+        style       : 'https://tiles.openfreemap.org/styles/positron',
+        center      : [CFG.center[1], CFG.center[0]],  // MapLibre uses [lng, lat]
+        zoom        : CFG.zoom,
+        attributionControl: true,
+    });
+
+    gMap.addControl(new maplibregl.NavigationControl(), 'top-left');
+
+    // Fire callback once the base style has fully loaded
+    gMap.on('load', onReady);
+}
+
+// Returns a DOM element used as a custom MapLibre marker
+function buildPinEl(type, status) {
+    const fill   = T_COLOR[type];
+    const border = S_COLOR[status] ?? '#888';
+    const ltr    = type === 'planned' ? 'P' : 'U';
+    const el = document.createElement('div');
+    el.className = 'custom-pin';
+    el.style.cssText = 'width:28px;height:36px;cursor:pointer;';
+    el.innerHTML = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="36" viewBox="0 0 28 36">
+            <path d="M14 1C7.4 1 2 6.4 2 13C2 21.5 14 35 14 35S26 21.5 26 13C26 6.4 20.6 1 14 1Z"
+                  fill="${fill}" stroke="${border}" stroke-width="3"/>
+            <circle cx="14" cy="13" r="6.5" fill="rgba(255,255,255,.95)"/>
+            <text x="14" y="17.5" text-anchor="middle"
+                  font-family="Arial,sans-serif" font-size="8.5"
+                  font-weight="800" fill="${fill}">${ltr}</text>
+        </svg>`;
+    return el;
+}
+
+function buildPopup(inc) {
+    const hdr = T_COLOR[inc.type];
+    const sc  = S_COLOR[inc.status];
+    const resto = inc.estResto
+        ? `<div class="popup-row"><span class="popup-lbl">Est. Restoration</span><span class="popup-val">${fmt(inc.estResto)}</span></div>`
+        : '';
+    return `
+    <div class="map-popup">
+        <div class="popup-head" style="background:${hdr}">
+            <span class="popup-type-lbl">${inc.type.toUpperCase()}</span>
+            <span class="popup-inc-id">${inc.id}</span>
+        </div>
+        <div class="popup-body">
+            <div class="popup-row">
+                <span class="popup-lbl">Postal Code</span>
+                <span class="popup-val" style="font-size:13px;letter-spacing:.04em;">${inc.postal}</span>
+            </div>
+            <div class="popup-row">
+                <span class="popup-lbl">Location</span>
+                <span class="popup-val">${inc.city}</span>
+            </div>
+            <div class="popup-row">
+                <span class="popup-lbl">Detection Date</span>
+                <span class="popup-val">${fmt(inc.detection)}</span>
+            </div>
+            <div class="popup-row">
+                <span class="popup-lbl">Last Updated</span>
+                <span class="popup-val">${fmt(inc.updated)}</span>
+            </div>
+            ${resto}
+            <div class="popup-row">
+                <span class="popup-lbl">Status</span>
+                <span class="popup-val" style="color:${sc};font-weight:700;">
+                    <span style="display:inline-block;width:7px;height:7px;border-radius:50%;
+                                 background:${sc};margin-right:4px;vertical-align:middle;"></span>${inc.status}
+                </span>
+            </div>
+            <div class="popup-row">
+                <span class="popup-lbl">Affected Customers</span>
+                <span class="popup-val">${inc.affected.toLocaleString('en-GB')}</span>
+            </div>
+            <div class="popup-row">
+                <span class="popup-lbl">Voltage Level</span>
+                <span class="popup-val">${inc.voltage.replace(' Voltage','')}</span>
+            </div>
+        </div>
+    </div>`;
+}
+
+function clearMarkers() {
+    mapMarkers.forEach(({ marker, popup }) => { popup.remove(); marker.remove(); });
+    mapMarkers = [];
+}
+
+function placeMarkers(incs) {
+    clearMarkers();
+    incs.forEach(inc => {
+        const el = buildPinEl(inc.type, inc.status);
+
+        // Popup — shown on mouse enter, hidden on mouse leave
+        const popup = new maplibregl.Popup({
+            closeButton  : false,
+            closeOnClick : false,
+            offset       : [0, -38],
+            maxWidth     : '310px',
+        }).setHTML(buildPopup(inc));
+
+        // Marker — anchor at bottom so the tip of the pin is at the coordinate
+        const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
+            .setLngLat([inc.lng, inc.lat])
+            .addTo(gMap);
+
+        el.addEventListener('mouseenter', () => popup.setLngLat([inc.lng, inc.lat]).addTo(gMap));
+        el.addEventListener('mouseleave', () => popup.remove());
+
+        mapMarkers.push({ marker, popup, inc });
+    });
+}
+
+function zoomTo(key) {
+    const r = REGIONS[key];
+    // MapLibre uses [lng, lat] order — opposite to Leaflet
+    if (r) gMap.flyTo({ center: [r.center[1], r.center[0]], zoom: r.zoom, duration: 800 });
+}
+
+function zoomToInc(inc) {
+    gMap.flyTo({ center: [inc.lng, inc.lat], zoom: 14, duration: 500 });
+    const mo = mapMarkers.find(x => x.inc === inc);
+    if (mo) setTimeout(() => mo.popup.setLngLat([inc.lng, inc.lat]).addTo(gMap), 650);
+}
+
+/* ================================================================
+   BADGES
+   ================================================================ */
+function typeBadge(type) {
+    return type === 'planned'
+        ? `<span class="badge b-planned">📅&nbsp;Planned</span>`
+        : `<span class="badge b-unplanned">⚡&nbsp;Unplanned</span>`;
+}
+
+function statusBadge(s) {
+    const c = { 'Open':'b-open', 'In Resolution':'b-resolution', 'Pending':'b-pending', 'Completed':'b-completed' };
+    const d = S_COLOR[s] ?? '#888';
+    return `<span class="badge ${c[s]}">
+        <span style="width:6px;height:6px;border-radius:50%;background:${d};display:inline-block;"></span>&nbsp;${s}
+    </span>`;
+}
+
+/* ================================================================
+   UI RENDERING
+   ================================================================ */
+function renderKPIs(incs) {
+    document.getElementById('kpi-total').textContent   = incs.length;
+    document.getElementById('kpi-planned').textContent = incs.filter(i => i.type === 'planned').length;
+    document.getElementById('kpi-unplanned').textContent = incs.filter(i => i.type === 'unplanned').length;
+    document.getElementById('kpi-active').textContent  = incs.filter(i => i.status === 'Open' || i.status === 'In Resolution').length;
+}
+
+function renderTable(incs) {
+    document.getElementById('inc-pill').textContent = incs.length;
+    const tbody = document.getElementById('inc-tbody');
+
+    if (!incs.length) {
+        tbody.innerHTML = `<tr><td colspan="11">
+            <div class="empty-state"><div class="empty-icon">🔌</div>No incidents for the selected region.</div>
+        </td></tr>`;
+        return;
+    }
+
+    const order = { 'Open': 0, 'In Resolution': 1, 'Pending': 2, 'Completed': 3 };
+    const sorted = [...incs].sort((a, b) =>
+        order[a.status] !== order[b.status]
+            ? order[a.status] - order[b.status]
+            : b.detection - a.detection
+    );
+
+    tbody.innerHTML = sorted.map((inc, i) => `
+        <tr data-idx="${i}">
+            <td><span class="incident-id">${inc.id}</span></td>
+            <td>${typeBadge(inc.type)}</td>
+            <td><strong>${inc.postal}</strong></td>
+            <td>
+                ${inc.city}
+                ${currentRegion === 'all'
+                    ? `<br><span style="color:#aaa;font-size:10px;">${inc.regionName}</span>`
+                    : ''}
+            </td>
+            <td class="cell-cause" title="${inc.cause}">${inc.cause}</td>
+            <td style="white-space:nowrap;">${inc.voltage.replace(' Voltage', '')}</td>
+            <td class="cell-r">${inc.affected.toLocaleString('en-GB')}</td>
+            <td style="white-space:nowrap;">${fmt(inc.detection)}</td>
+            <td style="white-space:nowrap;">${fmt(inc.updated)}</td>
+            <td style="white-space:nowrap;">${inc.estResto ? fmt(inc.estResto) : '<span style="color:#ccc;">—</span>'}</td>
+            <td>${statusBadge(inc.status)}</td>
+        </tr>`
+    ).join('');
+
+    tbody.querySelectorAll('tr').forEach(row => {
+        row.addEventListener('click', () => {
+            const inc = sorted[+row.dataset.idx];
+            zoomToInc(inc);
+            // Brief yellow flash (e-redes brand colour)
+            row.classList.add('row-flash');
+            setTimeout(() => row.classList.remove('row-flash'), 1100);
+        });
+    });
+}
+
+function tickClock() {
+    document.getElementById('clock').textContent =
+        new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+/* ================================================================
+   MAIN UPDATE — called on every region change
+   ================================================================ */
+function update(regionKey) {
+    currentRegion = regionKey;
+    seqNum = 1;
+
+    currentIncs = regionKey === 'all' ? genAll() : genRegion(regionKey);
+
+    // Update map view + markers
+    zoomTo(regionKey);
+    placeMarkers(currentIncs);
+
+    // Update KPIs, table, title
+    renderKPIs(currentIncs);
+    renderTable(currentIncs);
+    document.getElementById('map-title').textContent =
+        `Disruption Map — ${REGIONS[regionKey]?.name ?? 'All Portugal'}`;
+
+    // Archipelago banner visibility
+    document.getElementById('arch-banner').style.display = regionKey === 'all' ? 'block' : 'none';
+
+    tickClock();
+}
+
+/* ================================================================
+   INIT
+   ================================================================ */
+function init() {
+    // Wire up region buttons immediately (no map dependency)
+    document.querySelectorAll('.region-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.region-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            update(btn.dataset.region);
+        });
+    });
+
+    setInterval(tickClock, 1000);
+    tickClock();
+
+    // Init map; the callback fires once the vector style is fully loaded
+    initMap(() => update('all'));
+}
+
+window.addEventListener('load', init);
+</script>
+</body>
+</html>
