@@ -63,16 +63,18 @@
            SHELL BAR
            ================================================================ */
         .shell-bar {
-            position  : sticky;
-            top       : 0;
-            z-index   : 1200;
-            background: var(--er-black);
-            height    : 48px;
-            display   : flex;
-            align-items: center;
-            padding   : 0 24px;
-            gap       : 14px;
-            box-shadow: 0 2px 10px rgba(0,0,0,.45);
+            position     : sticky;
+            top          : 0;
+            z-index      : 1200;
+            background   : var(--er-black);
+            height       : 48px;
+            display      : flex;
+            align-items  : center;
+            padding      : 0 24px;
+            gap          : 14px;
+            box-shadow   : 0 2px 10px rgba(0,0,0,.45);
+            /* e-redes signature yellow stripe at the bottom */
+            border-bottom: 3px solid var(--er-yellow);
         }
 
         .shell-logo { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
@@ -140,34 +142,14 @@
         }
 
         /* ================================================================
-           PAGE HEADER
+           PAGE HEADER  — card style with yellow left accent (SAP pattern)
            ================================================================ */
         .page-header {
-            margin-bottom : 20px;
-            padding-bottom: 14px;
-            border-bottom : 3px solid var(--er-yellow);
-        }
-
-        .page-header h1 {
-            font-size  : 22px;
-            font-weight: 700;
-            color      : var(--sap-text);
-        }
-
-        .page-header p {
-            font-size : 13px;
-            color     : var(--sap-mute);
-            margin-top: 3px;
-        }
-
-        /* ================================================================
-           REGION FILTER CARD
-           ================================================================ */
-        .filter-card {
             background   : var(--sap-card);
             border       : 1px solid var(--sap-border);
+            border-left  : 5px solid var(--er-yellow);
             border-radius: var(--radius);
-            padding      : 11px 16px;
+            padding      : 16px 20px;
             margin-bottom: 12px;
             box-shadow   : var(--shadow);
             display      : flex;
@@ -175,29 +157,67 @@
             gap          : 16px;
         }
 
+        .page-header-icon {
+            font-size  : 28px;
+            flex-shrink: 0;
+        }
+
+        .page-header h1 {
+            font-size  : 20px;
+            font-weight: 700;
+            color      : var(--er-black);
+        }
+
+        .page-header p {
+            font-size : 12.5px;
+            color     : var(--sap-mute);
+            margin-top: 3px;
+        }
+
+        /* ================================================================
+           REGION FILTER CARD  — fully responsive, wraps on all screen sizes
+           ================================================================ */
+        .filter-card {
+            background   : var(--sap-card);
+            border       : 1px solid var(--sap-border);
+            border-left  : 4px solid var(--er-yellow);   /* e-redes accent */
+            border-radius: var(--radius);
+            padding      : 12px 16px;
+            margin-bottom: 12px;
+            box-shadow   : var(--shadow);
+            display      : flex;
+            align-items  : flex-start;
+            gap          : 10px 14px;
+            flex-wrap    : wrap;              /* wraps label above buttons on narrow */
+        }
+
         .filter-label {
             font-size     : 10.5px;
-            font-weight   : 700;
-            color         : var(--sap-mute);
-            letter-spacing: .08em;
+            font-weight   : 800;
+            color         : var(--er-black);
+            background    : var(--er-yellow);
+            padding       : 3px 9px;
+            border-radius : 3px;
+            letter-spacing: .07em;
             white-space   : nowrap;
+            align-self    : flex-start;
+            margin-top    : 3px;
         }
 
+        /* Wrapper no longer scrolls — buttons wrap naturally */
         .region-scroll {
-            flex                     : 1;
-            overflow-x               : auto;
-            -webkit-overflow-scrolling: touch;
-            scrollbar-width          : thin;
-            scrollbar-color          : #ddd transparent;
+            flex    : 1;
+            min-width: 0;          /* allows flexbox shrink below content width */
         }
 
-        .region-scroll::-webkit-scrollbar       { height: 3px; }
-        .region-scroll::-webkit-scrollbar-thumb { background: #ddd; border-radius: 2px; }
-
-        .region-buttons { display: flex; gap: 6px; padding-bottom: 2px; }
+        .region-buttons {
+            display  : flex;
+            gap      : 6px 6px;
+            flex-wrap: wrap;       /* KEY FIX — buttons flow to next line on small screens */
+        }
 
         .region-btn {
-            padding      : 5px 14px;
+            padding      : 5px 13px;
             border       : 1.5px solid var(--sap-border);
             background   : white;
             border-radius: 20px;
@@ -213,7 +233,7 @@
 
         .region-btn:hover:not(.active) {
             border-color: var(--er-yellow);
-            background  : rgba(255,220,0,.09);
+            background  : rgba(255,220,0,.12);
             color       : var(--er-black);
         }
 
@@ -222,7 +242,7 @@
             border-color : var(--er-gold);
             color        : var(--er-black);
             font-weight  : 700;
-            box-shadow   : 0 1px 6px rgba(185,160,0,.35);
+            box-shadow   : 0 2px 8px rgba(185,160,0,.4);
         }
 
         /* ================================================================
@@ -253,26 +273,61 @@
         .kpi-card {
             background   : var(--sap-card);
             border       : 1px solid var(--sap-border);
-            border-left  : 4px solid var(--sap-border);
+            border-left  : 5px solid var(--sap-border);
             border-radius: var(--radius);
             padding      : 16px 20px;
             box-shadow   : var(--shadow);
             transition   : box-shadow .2s, transform .15s;
+            position     : relative;
+            overflow     : hidden;
         }
 
-        .kpi-card:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
+        /* Subtle diagonal tint per card — SAP "object status" card pattern */
+        .kpi-card::before {
+            content : '';
+            position: absolute;
+            top: 0; right: 0;
+            width: 56px; height: 56px;
+            border-radius: 0 var(--radius) 0 56px;
+            opacity: .08;
+        }
 
-        .kpi-total      { border-left-color: var(--er-gold); }
-        .kpi-planned    { border-left-color: var(--c-planned); }
-        .kpi-unplanned  { border-left-color: var(--c-unplanned); }
-        .kpi-open-count { border-left-color: var(--s-open); }
+        .kpi-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
 
+        .kpi-total {
+            border-left-color: var(--er-gold);
+            background: linear-gradient(140deg, rgba(255,220,0,.07) 0%, #fff 55%);
+        }
+        .kpi-total::before { background: var(--er-yellow); }
+
+        .kpi-planned {
+            border-left-color: var(--c-planned);
+            background: linear-gradient(140deg, rgba(0,112,242,.07) 0%, #fff 55%);
+        }
+        .kpi-planned::before { background: var(--c-planned); }
+
+        .kpi-unplanned {
+            border-left-color: var(--c-unplanned);
+            background: linear-gradient(140deg, rgba(232,68,10,.07) 0%, #fff 55%);
+        }
+        .kpi-unplanned::before { background: var(--c-unplanned); }
+
+        .kpi-open-count {
+            border-left-color: var(--s-open);
+            background: linear-gradient(140deg, rgba(187,0,0,.07) 0%, #fff 55%);
+        }
+        .kpi-open-count::before { background: var(--s-open); }
+
+        /* Value colour matches the card accent — makes numbers pop */
         .kpi-value {
             font-size  : 36px;
             font-weight: 700;
-            color      : var(--sap-text);
             line-height: 1;
         }
+        .kpi-total    .kpi-value { color: var(--er-gold); }
+        .kpi-planned  .kpi-value { color: var(--c-planned); }
+        .kpi-unplanned .kpi-value { color: var(--c-unplanned); }
+        .kpi-open-count .kpi-value { color: var(--s-open); }
 
         .kpi-label {
             font-size     : 10.5px;
@@ -300,16 +355,19 @@
             align-items    : center;
             justify-content: space-between;
             padding        : 11px 20px;
-            border-bottom  : 1px solid var(--sap-border);
-            background     : #FAFAFA;
+            border-bottom  : 2px solid var(--er-yellow);   /* e-redes brand stripe */
+            background     : linear-gradient(to right, rgba(255,220,0,.06), #FAFAFA 40%);
             gap            : 12px;
             flex-wrap      : wrap;
         }
 
         .card-header h2 {
             font-size  : 14px;
-            font-weight: 600;
-            color      : var(--sap-text);
+            font-weight: 700;
+            color      : var(--er-black);
+            display    : flex;
+            align-items: center;
+            gap        : 8px;
         }
 
         /* ================================================================
@@ -451,18 +509,21 @@
             font-size      : 12.5px;
         }
 
+        /* SAP Fiori: brand-blue column headers with white text */
         .incidents-table th {
-            background    : #F7F7F7;
-            color         : var(--sap-mute);
+            background    : #0057AD;
+            color         : #FFFFFF;
             font-weight   : 700;
             font-size     : 10.5px;
             text-transform: uppercase;
             letter-spacing: .05em;
-            padding       : 9px 14px;
+            padding       : 10px 14px;
             text-align    : left;
-            border-bottom : 2px solid var(--sap-border);
+            border-bottom : 2px solid #004A99;
             white-space   : nowrap;
         }
+        /* First column: slightly darker for visual anchor */
+        .incidents-table th:first-child { background: #004A99; }
 
         .incidents-table td {
             padding        : 9px 14px;
@@ -476,9 +537,11 @@
             transition: background .1s;
         }
 
-        .incidents-table tbody tr:hover           { background: #EFF6FF; }
-        .incidents-table tbody tr:last-child td   { border-bottom: none; }
-        .incidents-table tbody tr.row-flash       { background: #FFFACC !important; }
+        /* Subtle alternating rows — SAP Fiori zebra pattern */
+        .incidents-table tbody tr:nth-child(even)  { background: #F7FBFF; }
+        .incidents-table tbody tr:hover            { background: #DBEEFF !important; }
+        .incidents-table tbody tr:last-child td    { border-bottom: none; }
+        .incidents-table tbody tr.row-flash        { background: #FFFACC !important; }
 
         .incident-id {
             font-family: 'SFMono-Regular', Consolas, monospace;
@@ -509,15 +572,15 @@
             white-space  : nowrap;
         }
 
-        /* Type */
-        .b-planned   { background: rgba(0,112,242,.09); color:#0057AD; border: 1px solid rgba(0,112,242,.2); }
-        .b-unplanned { background: rgba(232,68,10,.09);  color:#B83600; border: 1px solid rgba(232,68,10,.2); }
+        /* Type badges — solid fill, SAP action style */
+        .b-planned   { background: #0070F2; color:#fff; border: none; }
+        .b-unplanned { background: #E8440A; color:#fff; border: none; }
 
-        /* Status */
-        .b-open        { background: var(--s-open-bg);  color: var(--s-open);       border: 1px solid rgba(187,0,0,.2); }
-        .b-resolution  { background: var(--s-res-bg);   color: var(--s-resolution); border: 1px solid rgba(233,115,12,.2); }
-        .b-pending     { background: var(--s-pend-bg);  color: var(--s-pending);    border: 1px solid rgba(131,150,168,.2); }
-        .b-completed   { background: var(--s-comp-bg);  color: var(--s-completed);  border: 1px solid rgba(16,126,62,.2); }
+        /* Status badges — semantic colours with more contrast */
+        .b-open        { background: var(--s-open);       color: #fff; border: none; }
+        .b-resolution  { background: var(--s-resolution); color: #fff; border: none; }
+        .b-pending     { background: var(--s-pending);    color: #fff; border: none; }
+        .b-completed   { background: var(--s-completed);  color: #fff; border: none; }
 
         /* ================================================================
            EMPTY STATE
@@ -557,21 +620,30 @@
         }
 
         @media (max-width: 768px) {
-            .main-content { padding: 16px 14px 32px; }
-            .kpi-row      { grid-template-columns: repeat(2, 1fr); gap: 8px; }
-            .kpi-value    { font-size: 28px; }
-            .kpi-card     { padding: 12px 14px; }
-            #map          { height: 340px; }
-            .shell-title  { display: none; }
-            .logo-sub     { display: none; }
-            .card-header  { flex-direction: column; align-items: flex-start; }
-            .legend       { gap: 7px; }
-            .page-header h1 { font-size: 18px; }
+            .main-content     { padding: 12px 12px 28px; }
+            .kpi-row          { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+            .kpi-value        { font-size: 28px; }
+            .kpi-card         { padding: 12px 14px; }
+            #map              { height: 340px; }
+            .shell-title      { display: none; }
+            .logo-sub         { display: none; }
+            .card-header      { flex-direction: column; align-items: flex-start; }
+            .legend           { gap: 7px; }
+            .page-header h1   { font-size: 17px; }
+            .page-header-icon { font-size: 22px; }
+            /* Region filter: label sits above buttons, full width */
+            .filter-card      { gap: 8px; }
+            .filter-label     { width: auto; }
+            .region-scroll    { width: 100%; }
         }
 
         @media (max-width: 480px) {
-            .kpi-value { font-size: 24px; }
-            #map       { height: 270px; }
+            .kpi-value        { font-size: 22px; }
+            .kpi-card         { padding: 10px 12px; }
+            #map              { height: 260px; }
+            .page-header      { padding: 12px 14px; }
+            /* On very small screens, region buttons slightly smaller */
+            .region-btn       { font-size: 11px; padding: 4px 10px; }
         }
     </style>
 </head>
@@ -601,8 +673,11 @@
 
     <!-- Page header -->
     <div class="page-header">
-        <h1>Electricity Service Disruptions</h1>
-        <p>Portugal · Operational monitoring dashboard · Incident data is randomly generated for simulation purposes</p>
+        <span class="page-header-icon">⚡</span>
+        <div>
+            <h1>Electricity Service Disruptions</h1>
+            <p>Portugal · Operational monitoring dashboard · Incident data is randomly generated for simulation purposes</p>
+        </div>
     </div>
 
     <!-- Region filter -->
